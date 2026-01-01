@@ -26,21 +26,41 @@ function removeAllComments(content) {
   content = content.replace(/console\.log\([\s\S]*?\)/gm, '')
   return content;
 }
+const hasChinese = (char) => /[\u4e00-\u9fa5]/.test(char);
+const hasQuotes = (str) => /['"`]/.test(str);
 
 // 处理标签中的文本
+let topNode = 'template'
+export const setTopNode = (nodeName) => {
+  topNode = nodeName
+}
 const treatDomNode = (htmlStr) => {
   let arr = []
   const $ = load(htmlStr);
-  $('*').contents().each((i, node) => {
-    // 只处理文本节点（node.type === 'text'），且清理后非空
-    if (node.type === 'text') {
-      const text = $(node).text().trim();
-      if (text) {
-        arr.push(text);
+  let text = $(topNode).text().trim();
+  text = text.replace(/{{\s*[^}]*\s*}}/g, '');
+  console.log('text', text)
+  arr = text.split(/\n+/)
+    .filter(item => hasChinese(item))
+    .map(item => {
+      if (hasQuotes(item)) {
+        const innerStrings = extractAllStrings(item);
+        return innerStrings;
       }
-    }
-  })
+      return item.trim();
+    })
+    .flat(Infinity);
+  console.log('arr', arr);
+  // dom节点可能乱，去重
   return arr
+}
+
+const treatEnterAndTemplateString = (str) => {
+  let arr = []
+  str.split(/\n|\${\s*[^}]*\s*}/).forEach(item => {
+    hasChinese(item) && arr.push(item.trim());
+  });
+  return arr;
 }
 
 /**
@@ -49,21 +69,42 @@ const treatDomNode = (htmlStr) => {
  * @returns {string[]} 所有字符串内容数组
  */
 function extractAllStrings(content) {
-  const reg = /(['"])(.*?)\1/g;
-  // const reg = /'(?:\\.|[^'])*'|"(?:\\.|[^"])*"|`(?:\\.|[^`])*`/gm
-  const chineseReg = /[\u4e00-\u9fa5]/;
-  const result = [];
+  const reg = /(['"`])([\s\S]*?)\1/g;
+  let result = [];
   let match;
   while ((match = reg.exec(content)) !== null) {
-    console.log('match', match[2])
-    // 还原转义引号，避免\"/\'残留
-    // chineseReg.test(match[2]) && result.push(match[2].replace(/\\(['"])/g, '$1'));
-    chineseReg.test(match[2]) && result.push(match[2]);
-    // chineseReg.test(match[0]) && result.push(match[0]);
+    // 兼容 'message ? `有${message}条未读消息` : `消息中心`'  
+    // 需要提取两遍
+    /*
+    兼容 
+    `
+    啊发顺丰${sss} sdfsdf老实交代发了
+    老师的就发了
+    `
+     *  */ 
+    
+    if (hasChinese(match[2])) { 
+      if (hasQuotes(match[2])) { 
+        console.log('-----', match[2])
+        const innerStrings = extractAllStrings(match[2]);
+        console.log('-----', innerStrings)
+        result = result.concat(innerStrings);
+        
+      } else {
+        result = result.concat(treatEnterAndTemplateString(match[2]));
+      }
+    }
+    // if (hasChinese(match[2])) {
+    //   match[2].split(/\n|\${\s*[^}]*\s*}/).forEach(item => {
+    //     hasChinese(item) && result.push(item.trim());
+    //   });
+    // }
   }
-  // result = [...result, ...treatDomNode(content)]
+  // 处理换行
+  
+  result = [...result, ...treatDomNode(content)]
 
-  return [...new Set(result)]; // 去重（可选）
+  return [... new Set(result)]; // 去重（可选）
 }
 
 /**
@@ -96,7 +137,9 @@ const download = (data, outFilePath) => {
   XLSX.writeFile(workbook, outFilePath);
 }
 
-export const init = (inFilePath = './index.js', outFilePath = './output.xls') => {
+export const init = (opt) => {
+  const { in: inFilePath, out: outFilePath, topNode } = opt;
+  setTopNode(topNode);
   let arr = processFile(inFilePath);
   download(arr.map(item => [item]), outFilePath)
 }
@@ -106,7 +149,7 @@ export const createXLSX = (inPath, outPath) => {
   let arr = processFile(inPath);
   const destDir = path.dirname(outPath);
   const oldFileName = path.basename(inPath);
-  const newFileName = oldFileName.split('.')[0] + '.xls' // 核心：替换文件名
+  const newFileName = oldFileName.split('.')[0] + '.xlsx' // 核心：替换文件名
   const newDestPath = path.join(destDir, newFileName); // 新文件完整路径
   download(arr.map(item => [item]), newDestPath)
 }
