@@ -39,7 +39,7 @@ const treatDomNode = (htmlStr) => {
   const $ = load(htmlStr);
   let text = $(topNode).text().trim();
   text = text.replace(/{{\s*[^}]*\s*}}/g, '');
-  console.log('text', text)
+  // console.log('text', text)
   arr = text.split(/\n+/)
     .filter(item => hasChinese(item))
     .map(item => {
@@ -50,7 +50,7 @@ const treatDomNode = (htmlStr) => {
       return item.trim();
     })
     .flat(Infinity);
-  console.log('arr', arr);
+  // console.log('模版中的：', arr);
   // dom节点可能乱，去重
   return arr
 }
@@ -85,9 +85,9 @@ function extractAllStrings(content) {
     
     if (hasChinese(match[2])) { 
       if (hasQuotes(match[2])) { 
-        console.log('-----', match[2])
+        // console.log('-----', match[2])
         const innerStrings = extractAllStrings(match[2]);
-        console.log('-----', innerStrings)
+        // console.log('-----', innerStrings)
         result = result.concat(innerStrings);
         
       } else {
