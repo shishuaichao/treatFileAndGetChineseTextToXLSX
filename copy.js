@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+import { createXLSX } from './index.js'
 
 // 配置项（修改这里适配你的需求）
 const SOURCE_DIR = './src'; // 源文件夹路径
@@ -27,15 +28,16 @@ function copyAndModifyFiles(srcPath, destPath) {
   } else {
     // 3. 处理文件：读取内容 → 添加文字 → 写入新文件
     try {
-      // 读取源文件内容（UTF8编码，兼容大部分文件）
-      let content = fs.readFileSync(srcPath, 'utf8');
-      // 末尾添加指定文字（可改：如开头添加则 content = ADD_TEXT + '\n' + content）
-      content += '\n' + ADD_TEXT;
-      // 写入目标文件（自动创建文件）
-      fs.writeFileSync(destPath, content, 'utf8');
-      console.log(`✅ 处理完成：${destPath}`);
+    //   // 读取源文件内容（UTF8编码，兼容大部分文件）
+    //   let content = fs.readFileSync(srcPath, 'utf8');
+    //   // 末尾添加指定文字（可改：如开头添加则 content = ADD_TEXT + '\n' + content）
+    //   content += '\n' + ADD_TEXT;
+    //   // 写入目标文件（自动创建文件）
+    //   fs.writeFileSync(destPath, content, 'utf8');
+    createXLSX(srcPath, destPath)
+      console.log(`✅ 处理完成copy：${destPath}`);
     } catch (err) {
-      console.error(`❌ 处理失败：${srcPath} → ${err.message}`);
+      console.error(`❌ 处理失败copy：${srcPath} → ${err.message}`);
     }
   }
 }

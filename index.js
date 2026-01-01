@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import XLSX from 'xlsx'
+import { load } from 'cheerio'
 
 /**
  * 移除文件中所有注释（//、 <!-- -->  /*）
@@ -26,6 +27,22 @@ function removeAllComments(content) {
   return content;
 }
 
+// 处理标签中的文本
+const treatDomNode = (htmlStr) => {
+  let arr = []
+  const $ = load(htmlStr);
+  $('*').contents().each((i, node) => {
+    // 只处理文本节点（node.type === 'text'），且清理后非空
+    if (node.type === 'text') {
+      const text = $(node).text().trim();
+      if (text) {
+        arr.push(text);
+      }
+    }
+  })
+  return arr
+}
+
 /**
  * 提取字符串中所有引号包裹的内容
  * @param {string} content 无注释的代码内容
@@ -44,6 +61,8 @@ function extractAllStrings(content) {
     chineseReg.test(match[2]) && result.push(match[2]);
     // chineseReg.test(match[0]) && result.push(match[0]);
   }
+  // result = [...result, ...treatDomNode(content)]
+  
   return [...new Set(result)]; // 去重（可选）
 }
 
@@ -69,17 +88,26 @@ function processFile(filePath) {
   }
 }
 
-const outputFilename = './output.xls'
-const download = (data) => {
-    fs.existsSync(outputFilename) && fs.unlinkSync(outputFilename);
+
+const download = (data, outFilePath) => {
+    fs.existsSync(outFilePath) && fs.unlinkSync(outFilePath);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(data), 'Sheet1');
-    XLSX.writeFile(workbook, outputFilename);
+    XLSX.writeFile(workbook, outFilePath);
 }
 
 // -------------------------- 调用示例 --------------------------
 // 替换为你的Vue/JS文件路径（支持相对/绝对路径）
-const targetFile = './index.js'; // 或 './test.js'
-let arr = processFile(targetFile);
-download(arr.map(item => [item]))
+const inFilePath = './index.js'; // 或 './test.js'
+const outFilePath = './output.xls'
+let arr = processFile(inFilePath);
+download(arr.map(item => [item]), outFilePath)
 
+export const createXLSX = (inPath, outPath) => {
+  let arr = processFile(inPath);
+  const destDir = path.dirname(outPath);
+  const oldFileName = path.basename(inPath);
+  const newFileName = oldFileName.split('.')[0]+'.xls' // 核心：替换文件名
+  const newDestPath = path.join(destDir, newFileName); // 新文件完整路径
+  download(arr.map(item => [item]), newDestPath)
+}
